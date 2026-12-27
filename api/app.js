@@ -54,7 +54,7 @@ app.all(`${api_root}/`, (req, res) => {
 
 app.post(`${api_root}/update`, (req, res) => {
     try {
-        const { encrypted, uuid, crypto_type = 'legacy' } = req.body;
+        const { encrypted, uuid, crypto_type = 'legacy', expires_at } = req.body;
         // none of the fields can be empty
         if (!encrypted || !uuid) {
             logger.warn('Bad Request: Missing required fields');
@@ -62,15 +62,21 @@ app.post(`${api_root}/update`, (req, res) => {
             return;
         }
 
-        // save encrypted to uuid file with crypto_type
-        const file_path = path.join(data_dir, path.basename(uuid)+'.json');
-        const content = JSON.stringify({
+        // 到期时间（毫秒时间戳）可选：这里只负责保存，是否已到期由 /get 判断
+        const expires_at_ms = expires_at ? Number(expires_at) : null;
+        const record = {
             encrypted: encrypted,
             crypto_type: crypto_type
-        });
+        };
+        if (Number.isFinite(expires_at_ms) && expires_at_ms > 0) record.expires_at = expires_at_ms;
+
+        // save encrypted to uuid file with crypto_type
+        const file_path = path.join(data_dir, path.basename(uuid)+'.json');
+        const content = JSON.stringify(record);
         fs.writeFileSync(file_path, content);
         if( fs.readFileSync(file_path) == content )
-            res.json({"action":"done"});
+            // 带上 expires_at，插件据此判断服务器是否支持到期保护（旧版服务器没有这个字段）
+            res.json({"action":"done", "expires_at": record.expires_at || null});
         else
             res.json({"action":"error"});
     } catch (error) {
@@ -88,6 +94,8 @@ app.all(`${api_root}/get/:uuid`, (req, res) => {
             res.status(400).send('Bad Request');
             return;
         }
+        // 到期状态会变，响应不能被浏览器缓存住
+        res.set('Cache-Control', 'no-store');
         // get encrypted from uuid file
         const file_path = path.join(data_dir, path.basename(uuid)+'.json');
         if (!fs.existsSync(file_path)) {
@@ -95,6 +103,12 @@ app.all(`${api_root}/get/:uuid`, (req, res) => {
             return;
         }
         const data = JSON.parse(fs.readFileSync(file_path));
+        // 已到期：不再返回数据，但数据原样保留；再次 /update 带上新的到期时间即可恢复
+        if( data && data.expires_at && Date.now() >= Number(data.expires_at) )
+        {
+            res.status(410).json({"expired":true, "expires_at":Number(data.expires_at)});
+            return;
+        }
         if( !data )
         {
             res.status(500).send('Internal Serverless Error');

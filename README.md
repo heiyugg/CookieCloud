@@ -36,6 +36,49 @@ We apologize for any inconvenience this may cause 🙇🏻‍♂️
 
 ![](images/20230121092535.png)  
 
+## Per-site Mode (a separate end-to-end password for each site)
+
+In classic mode one UUID plus one password maps to a single bundle on the server, so sharing one site means handing over everything. Per-site mode gives every site its own encryption password, so a single site can be shared on its own. **No server-side changes are needed.**
+
+How it works: the extension derives a storage key locally from the shared UUID, the site ID and that site's password. The server only ever sees that key, never the UUID, the site or the password.
+
+```
+storage key = hex( PBKDF2-SHA256( "cookiecloud-site-v1\n{UUID}\n{site id}\n{password}", salt = "cookiecloud-site-v1", 600000 iterations, 32 bytes ) )
+The existing encryption and API are then used as they are: the storage key acts as the UUID for /update and /get
+```
+
+Usage:
+
+1. Sharer: switch the extension to "Per-site mode", click "Share a site", enter the URL, preview the cookies that will be included, and save to get a share code
+2. Recipient: switch to "Per-site mode" and click "Import share code"; alternatively add the site manually with server address, shared UUID, URL and the site password
+3. To receive with the stock extension or any existing tool, enter the derived key shown under the share code as the UUID and the site password as the password
+
+Differences from classic mode:
+
+- Domains are matched strictly by suffix (`qq.com` no longer sweeps in `xqq.com`), and a site may cover several domains
+- A wrong password yields a different key, so the server answers 404 and the ciphertext cannot even be fetched
+- "Revoke and rotate" writes a revocation marker to the old key: the old share code stops working immediately and per-site recipients delete that site's cookies locally
+- The ciphertext format is identical to classic mode, so existing decryptors keep working
+
+### Expiry
+
+Each shared site can be given an expiry (a number of days, or an exact date and time). Once it has passed:
+
+- The server stops serving that site and answers `HTTP 410` with `{"expired":true,"expires_at":...}`; the data itself stays on the server
+- Within about a minute the recipient's extension clears that site's cookies and localStorage from their browser. The configuration is kept and marked "Expired"
+- The sharer stops uploading. Setting a later expiry is a renewal: the server serves the data again right away and the recipient resumes on the next sync without re-importing anything
+
+The server has to store the optional `expires_at` (milliseconds since epoch) in `/update` and check it in `/get`; `api/app.js` already does (it is also what the Docker image is built from). Old servers ignore the field, and the extension then shows a warning in the site list. To get the server-side protection, deploy the server from this branch; see "Deploy through Docker" below.
+
+A site can also be given a logout URL. On expiry or revocation the recipient's extension opens it in a background tab before clearing. If the site signs out on a plain visit, the session really is ended. Note that this ends the sign-in on every device, including the sharer's own browser.
+
+Known limits:
+
+- Revoking only stops future downloads; cookies that were already copied cannot be recalled. To end a session for real, change the password or sign out everywhere on the site
+- As in classic mode, all passwords are stored in plain text in the browser's local storage
+- Anyone holding a site's password can also overwrite that site's data
+- Only share accounts you own or are authorized to share
+
 ## Browser Plugin
 
 1. Installation from store: [Edge Store](https://microsoftedge.microsoft.com/addons/detail/cookiecloud/bffenpfpjikaeocaihdonmgnjjdpjkeo) | [Chrome Store](https://chrome.google.com/webstore/detail/cookiecloud/ffjiejobkoibkjlhjnlgmcnnigeelbdl) (Note: Versions in the store might be delayed due to review processes)
@@ -82,6 +125,8 @@ docker run -p=8088:8088 easychen/cookiecloud:latest
 ```
 Default port 8088, image address [easychen/cookiecloud](https://hub.docker.com/r/easychen/cookiecloud)
 
+> The server image for this branch (per-site mode and expiry) is built by GitHub Actions and published to `ghcr.io/heiyugg/cookiecloud`. Replace `easychen/cookiecloud:latest` in the commands below with `ghcr.io/heiyugg/cookiecloud:latest`; port, data directory and usage are identical.
+
 ###### Specify API Directory - Optional Step, Can Be Skipped
 
 Add the environment variable -e API_ROOT=/`subdirectory must start with a slash` to specify a subdirectory:
@@ -112,7 +157,7 @@ services:
 > Suitable for environments without docker but supporting node, requires installing node in advance
 
 ```bash
-cd api && yarn install && node app.js
+cd api && npm install && node app.js
 ```
 Default port 8088, also supports the API_ROOT environment variable
 
@@ -131,6 +176,7 @@ Upload:
 - parameters
   - uuid
   - encrypted: the string encrypted locally
+  - expires_at: optional, milliseconds since epoch. Once it has passed, /get answers HTTP 410 and keeps the data
 
 Download:
 

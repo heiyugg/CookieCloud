@@ -4,13 +4,8 @@ import { handleConfigMessage } from '../../utils/messaging';
 import short_uid from 'short-uuid';
 import browser from 'webextension-polyfill';
 import { CopyToClipboard } from 'react-copy-to-clipboard';
-
-// 复制图标 SVG 组件
-const CopyIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
-  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-  </svg>
-);
+import { CopyIcon } from './icons';
+import SiteMode from './SiteMode';
 
 interface ConfigData {
   endpoint: string;
@@ -42,10 +37,14 @@ const CookieCloudPopup: React.FC = () => {
     expire_minutes: 60 * 24 * 365,
     crypto_type: "legacy"
   });
+  // 经典模式保持原样；按网站模式每个网站独立密码，见 SiteMode.tsx
+  const [uiMode, setUiMode] = useState<'classic' | 'site'>('classic');
 
   useEffect(() => {
     const loadData = async () => {
       try {
+        const savedMode = await load_data("UI_MODE");
+        if (savedMode === 'site' || savedMode === 'classic') setUiMode(savedMode);
         const savedData = await load_data("COOKIE_SYNC_SETTING");
         if (savedData) {
           // 旧版本 popup 把 radio/number 输入存成字符串；这里归一化成数字，
@@ -67,6 +66,11 @@ const CookieCloudPopup: React.FC = () => {
     };
     loadData();
   }, []);
+
+  const switchMode = async (mode: 'classic' | 'site') => {
+    setUiMode(mode);
+    await save_data("UI_MODE", mode);
+  };
 
   const handleInputChange = (field: keyof ConfigData, value: string | number) => {
     setData(prevData => ({
@@ -148,7 +152,27 @@ const CookieCloudPopup: React.FC = () => {
         <div className="text-center mb-5 pb-4 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-800">CookieCloud</h2>
         </div>
-        
+
+        {/* 模式切换 */}
+        <div className="mode-tabs">
+          <button
+            className={`mode-tab ${uiMode === 'classic' ? 'mode-tab-active' : ''}`}
+            onClick={() => switchMode('classic')}
+          >
+            {browser.i18n.getMessage('smClassic') || '经典模式'}
+          </button>
+          <button
+            className={`mode-tab ${uiMode === 'site' ? 'mode-tab-active' : ''}`}
+            onClick={() => switchMode('site')}
+          >
+            {browser.i18n.getMessage('smSite') || '按网站模式'}
+          </button>
+        </div>
+
+        {uiMode === 'site' ? (
+          <SiteMode />
+        ) : (
+        <>
         <div className="space-y-4">
           {/* Working Mode */}
           <div>
@@ -430,9 +454,12 @@ const CookieCloudPopup: React.FC = () => {
           )}
 
         </div>
+        </>
+        )}
       </div>
-      
-      {/* 固定在底部的按钮组 */}
+
+      {/* 固定在底部的按钮组，只在经典模式显示 */}
+      {uiMode === 'classic' && (
       <div className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4">
         <div className="flex justify-between">
           <div className="space-x-2">
@@ -461,6 +488,7 @@ const CookieCloudPopup: React.FC = () => {
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 };

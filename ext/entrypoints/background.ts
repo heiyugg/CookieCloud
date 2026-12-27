@@ -1,5 +1,95 @@
-import { upload_cookie, download_cookie, load_data, save_data, sleep } from '../utils/functions';
+import { upload_cookie, download_cookie, load_data, save_data, sleep, uploadSiteProfile, downloadSiteProfile, browser_load_all, isSiteExpired, settleSiteSync } from '../utils/functions';
+import type { SiteProfile, SiteSyncSetting } from '../utils/functions';
 import browser from 'webextension-polyfill';
+
+// 按网站模式：每个配置各自上传或下载，互不影响
+async function syncSiteProfiles(): Promise<void> {
+  const setting: SiteSyncSetting = await load_data("SITE_SYNC_SETTING");
+  const profiles: SiteProfile[] = await load_data("SITE_PROFILES");
+  // 没配置时 load_data 返回 []，不是数组就当作没有网站
+  const list = Array.isArray(profiles) ? profiles : [];
+  if (!setting?.enabled || !Array.isArray(profiles) || list.length === 0) return;
+
+  // Get current minute count
+  const now = new Date();
+  const minute_count = (now.getDate() * 24 + now.getHours()) * 60 + now.getMinutes();
+  const interval = Number(setting.interval) || 10;
+
+  // If current minute count is divisible by interval, execute sync
+  const tick = interval < 1 || minute_count % interval == 0;
+
+  // 到期的接收配置不等同步间隔：每一分钟都去向服务器确认一次，到期后大约一分钟内生效。
+  // 以服务器的回答为准：上传方如果已经续期，这里拿到的是新数据，不会被误清
+  const due = list.filter(profile =>
+    profile.direction == 'down' && profile.expires_at && !profile.revoking &&
+    Date.now() >= profile.expires_at && profile.wiped_for !== profile.expires_at);
+  if (!tick && due.length === 0) return;
+  console.log(`Execute site sync ${tick ? `${minute_count} ${interval}` : 'expiry check'}`);
+
+  // 所有上传配置共用同一份快照，整轮只读一次；这一轮没有要上传的网站就不读
+  const queue = tick ? list : due;
+  let allCookies: any[] | undefined;
+  let allLS: any = null;
+  if (queue.some(profile => profile.direction != 'down')) {
+    try {
+      allCookies = await browser.cookies.getAll({ partitionKey: {} });
+    } catch (error) {
+      console.log("read cookies error", error);
+      return;
+    }
+  }
+
+  // 每个网站处理完后的状态；null 表示这条配置已被撤销、需要移除
+  const settled: { [id: string]: SiteProfile | null } = {};
+  for (const snapshot of queue) {
+    // 处理每个网站前重新读一次：弹窗里可能正在撤销或换密码
+    const stored: SiteProfile[] = await load_data("SITE_PROFILES");
+    const profile = Array.isArray(stored) ? stored.find((item: SiteProfile) => item.id === snapshot.id) : undefined;
+    if (!profile || profile.revoking) continue;
+    // 已到期的共享不再上传，续期后自动恢复
+    if (profile.direction != 'down' && isSiteExpired(profile)) continue;
+    try {
+      let result;
+      if (profile.direction == 'down') {
+        result = await downloadSiteProfile(profile);
+      } else {
+        if (profile.with_storage && allLS === null) allLS = await browser_load_all('LS-');
+        result = await uploadSiteProfile(profile, allCookies, allLS);
+      }
+      // 到期或撤销时的本地清理在这里执行
+      settled[profile.id] = await settleSiteSync(profile, result);
+      console.log("site sync", profile.site_id, result && result.action);
+    } catch (error) {
+      console.log("site sync error", profile.site_id, error);
+      settled[profile.id] = { ...profile, last_sync: Date.now(), last_result: 'error' };
+    }
+    await sleep(300);
+  }
+
+  // 回写状态前重新读一次，只更新同步产生的字段，避免覆盖这期间在弹窗里做的修改
+  const fresh: SiteProfile[] = await load_data("SITE_PROFILES");
+  if (!Array.isArray(fresh)) return;
+  const merged = fresh
+    .filter(profile => settled[profile.id] !== null)
+    .map(profile => {
+      const settled_profile = settled[profile.id];
+      if (!settled_profile) return profile;
+      return {
+        ...profile,
+        last_sync: settled_profile.last_sync,
+        last_result: settled_profile.last_result,
+        server_expiry: settled_profile.server_expiry,
+        // 接收方的到期时间和退出网址以服务器返回的为准；上传方的这两项只由弹窗修改
+        ...(profile.direction == 'down' ? {
+          expires_at: settled_profile.expires_at,
+          expired: settled_profile.expired,
+          wiped_for: settled_profile.wiped_for,
+          logout_url: settled_profile.logout_url,
+        } : {}),
+      };
+    });
+  await save_data("SITE_PROFILES", merged);
+}
 
 export default defineBackground(() => {
   console.log('CookieCloud Background Script Started', { id: browser.runtime.id });
@@ -21,6 +111,9 @@ export default defineBackground(() => {
 
   browser.alarms.onAlarm.addListener(async a => {
     if (a.name == 'bg_1_minute') {
+      // 先跑按网站模式：下面的经典逻辑在保活分支里会提前 return
+      await syncSiteProfiles();
+
       // console.log( 'bg_1_minute' );
       const config = await load_data("COOKIE_SYNC_SETTING");
       if (config) {

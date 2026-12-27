@@ -137,5 +137,260 @@
     },
     "cryptoAesCbcFixedDesc": {
         "message": "Uses standard AES-128-CBC algorithm with fixed IV (0x0)"
+    },
+    "smClassic": {
+        "message": "Classic mode"
+    },
+    "smSite": {
+        "message": "Per-site mode"
+    },
+    "smIntro": {
+        "message": "Each site gets its own encryption password, so you can share one site's cookies on their own. The server only ever sees a key derived from the shared UUID, the site ID and the site password; without the password the data cannot even be located."
+    },
+    "smEnable": {
+        "message": "Enable per-site sync"
+    },
+    "smSharedUuid": {
+        "message": "Shared UUID"
+    },
+    "smRegenUuidWarning": {
+        "message": "Only new shares will use the new UUID; existing shares keep working. Replace it?"
+    },
+    "smAddShare": {
+        "message": "Share a site"
+    },
+    "smImport": {
+        "message": "Import share code"
+    },
+    "smManual": {
+        "message": "Add manually"
+    },
+    "smNoProfiles": {
+        "message": "No sites yet. Click \"Share a site\" to share one of yours, or \"Import share code\" to receive one."
+    },
+    "smSiteUrl": {
+        "message": "Site URL"
+    },
+    "smSiteUrlHint": {
+        "message": "Press Enter or click elsewhere to fill in the site ID and domains"
+    },
+    "smSiteUrlPlaceholder": {
+        "message": "Paste a URL or type a domain, e.g. www.example.com"
+    },
+    "smInvalidUrl": {
+        "message": "Invalid URL"
+    },
+    "smSiteLabel": {
+        "message": "Label (optional)"
+    },
+    "smSiteId": {
+        "message": "Site ID"
+    },
+    "smSiteIdPlaceholder": {
+        "message": "The canonical domain. It is part of the derived key and must match on both sides"
+    },
+    "smLockedHint": {
+        "message": "The site ID and password of a shared site are locked; use \"Revoke and rotate\" to change them"
+    },
+    "smDomains": {
+        "message": "Domains"
+    },
+    "smDomainsPlaceholder": {
+        "message": "One per line, subdomains included. Add every domain the login spans, e.g. taobao.com and tmall.com"
+    },
+    "smSiteIdMissing": {
+        "message": "The site ID is not in the domain list, so its cookies will not be included"
+    },
+    "smSitePassword": {
+        "message": "Site password"
+    },
+    "smPasswordHint": {
+        "message": "Leave empty to generate a random password"
+    },
+    "smPreview": {
+        "message": "Preview"
+    },
+    "smPreviewSummary": {
+        "message": "Will include $1 cookies from $2 domains"
+    },
+    "smPreviewEmpty": {
+        "message": "No cookies matched. Check the domains, or log in to the site first"
+    },
+    "smPreviewStorage": {
+        "message": "Local Storage: $1"
+    },
+    "smPreviewExcluded": {
+        "message": "Only the listed domains and their subdomains are included, unlike the substring matching in classic mode"
+    },
+    "smSaveShare": {
+        "message": "Save and upload"
+    },
+    "smSaveManual": {
+        "message": "Save and test download"
+    },
+    "smSaveEdit": {
+        "message": "Save"
+    },
+    "smCancel": {
+        "message": "Cancel"
+    },
+    "smShareCode": {
+        "message": "Share code"
+    },
+    "smShareCodeBtn": {
+        "message": "Share code"
+    },
+    "smShareCodeTip": {
+        "message": "The other person clicks \"Import share code\" in per-site mode and pastes it. The code contains the password, so send it over a secure channel."
+    },
+    "smLegacyCompat": {
+        "message": "Using the stock extension: enter the derived key below as the UUID and the site password as the password."
+    },
+    "smDerivedKey": {
+        "message": "Derived key"
+    },
+    "smCopy": {
+        "message": "Copy"
+    },
+    "smClose": {
+        "message": "Close"
+    },
+    "smImportPlaceholder": {
+        "message": "Paste a share code starting with CCSITE1:"
+    },
+    "smImportNotice": {
+        "message": "After importing, this site's login is periodically overwritten with the sharer's cookies. When they revoke or the share expires, this site's cookies and sign-in are removed from this browser."
+    },
+    "smImportInvalid": {
+        "message": "Invalid share code"
+    },
+    "smImportResult": {
+        "message": "The share code contains $1 sites; $2 imported"
+    },
+    "smImportNotFound": {
+        "message": "Nothing found on the server: the share code may be incomplete or already revoked"
+    },
+    "smImportRevoked": {
+        "message": "This share was revoked"
+    },
+    "smDirectionUp": {
+        "message": "Sharing"
+    },
+    "smDirectionDown": {
+        "message": "Receiving"
+    },
+    "smDomainCount": {
+        "message": "$1 domains"
+    },
+    "smLastSync": {
+        "message": "Last sync: $1 $2"
+    },
+    "smNever": {
+        "message": "never"
+    },
+    "smSyncNow": {
+        "message": "Sync now"
+    },
+    "smEdit": {
+        "message": "Edit"
+    },
+    "smRotate": {
+        "message": "Revoke and rotate"
+    },
+    "smRemove": {
+        "message": "Remove"
+    },
+    "smConfirmRotate": {
+        "message": "The old share code stops working and a new one is generated. Continue?"
+    },
+    "smConfirmRemoveUp": {
+        "message": "Deleting uploads a revocation marker so the other person's extension removes this site's cookies and sign-in. Delete?"
+    },
+    "smConfirmRemoveDown": {
+        "message": "This only removes the configuration; cookies already downloaded stay. Remove?"
+    },
+    "smConfirmRemoveAnyway": {
+        "message": "The revocation marker could not be uploaded, so the other person's cookies will stay. Remove this configuration anyway?"
+    },
+    "smStatusDone": {
+        "message": "OK"
+    },
+    "smStatusUnchanged": {
+        "message": "Unchanged, not uploaded again"
+    },
+    "smStatusError": {
+        "message": "Failed"
+    },
+    "smStatusNotFound": {
+        "message": "Not found"
+    },
+    "smStatusRevoked": {
+        "message": "Revoked"
+    },
+    "smStatusRevokedAlert": {
+        "message": "The sharer revoked this share; this site's cookies and sign-in were removed from this browser"
+    },
+    "smLimitsTitle": {
+        "message": "Known limits"
+    },
+    "smLimitRevoke": {
+        "message": "Revoking, rotating or expiry only stops future downloads; cookies that were already copied cannot be recalled. To end a session for real, change the password, sign out everywhere on the site, or fill in a logout URL."
+    },
+    "smLimitPlaintext": {
+        "message": "Like the stock extension, all passwords are stored in plain text in this browser's storage."
+    },
+    "smLimitOwner": {
+        "message": "Anyone who holds a site's password can also overwrite that site's data. Only share accounts you own or are authorized to share."
+    },
+    "smExpires": {
+        "message": "Expiry"
+    },
+    "smExpiresTip": {
+        "message": "After the expiry the server stops serving this site and the recipient's extension clears the local sign-in and stops syncing. Set a later time to renew; the recipient resumes automatically."
+    },
+    "smExpiresNever": {
+        "message": "Never"
+    },
+    "smExpiresIn": {
+        "message": "In $1 days"
+    },
+    "smExpiresCustom": {
+        "message": "Custom date and time"
+    },
+    "smExpiresCustomAt": {
+        "message": "Exact expiry time"
+    },
+    "smExpiresInvalid": {
+        "message": "Please pick an exact expiry time"
+    },
+    "smExpiresPast": {
+        "message": "That time is already in the past. To end access right now, use \"Revoke and rotate\"."
+    },
+    "smExpiresAt": {
+        "message": "Expires: $1"
+    },
+    "smExpired": {
+        "message": "Expired"
+    },
+    "smExpiredAlert": {
+        "message": "This share has expired; this site's cookies and sign-in were removed from this browser. It resumes automatically when the sharer renews."
+    },
+    "smExpiredUploadAlert": {
+        "message": "This share has expired and uploads have stopped. Click \"Edit\" and set a new expiry to renew."
+    },
+    "smExpiredUploadHint": {
+        "message": "Uploads stopped; click \"Edit\" and set a new time to renew"
+    },
+    "smImportExpired": {
+        "message": "This share has expired; the configuration was saved and resumes automatically when the sharer renews."
+    },
+    "smLogoutUrl": {
+        "message": "Logout URL (optional)"
+    },
+    "smLogoutUrlWarning": {
+        "message": "On expiry or revocation the recipient's extension opens this URL in a background tab before clearing. It ends the sign-in on every device, including your own browser, so you will have to sign in again."
+    },
+    "smServerNoExpiry": {
+        "message": "This server is too old to enforce expiry: while your computer is off, the data stays downloadable after it expires."
     }
 }

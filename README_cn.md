@@ -35,6 +35,49 @@ CookieCloud是一个和自架服务器同步Cookie的小工具，可以将浏览
 
 ![](images/20230121092535.png)  
 
+## 按网站模式（每个网站独立的端对端密码）
+
+经典模式下，一个 UUID 加一个密码对应服务器上的一整包数据，要把某个网站给别人就只能全部给出。按网站模式可以给每个网站单独设置加密密码，只分享其中某一个网站。**服务器端不需要任何改动。**
+
+原理：插件在本地用「公用 UUID + 网站标识 + 该网站的密码」派生出一个存储键，服务器只看到这个键，看不到 UUID、网址和密码。
+
+```
+存储键 = hex( PBKDF2-SHA256( "cookiecloud-site-v1\n{UUID}\n{网站标识}\n{密码}", salt = "cookiecloud-site-v1", 600000 次, 32 字节 ) )
+之后沿用原有的加密和接口：以存储键作为 UUID 调用 /update 和 /get
+```
+
+使用步骤：
+
+1. 上传方：在插件里切到「按网站模式」，点「共享一个网站」，填入网址，预览会带上的 Cookie，保存后得到分享码
+2. 接收方：切到「按网站模式」，点「导入分享码」并粘贴；也可以手动填写「服务器地址 + 公用 UUID + 网址 + 该网站的密码」
+3. 用原版插件或其他现有工具接收时，UUID 填分享码下方显示的派生键，密码填该网站的密码
+
+与经典模式的区别：
+
+- 域名严格按后缀匹配（`qq.com` 不会带上 `xqq.com` 的 Cookie），一个网站可以包含多个域名
+- 密码不对时派生键不同，服务器直接返回 404，密文拿不到
+- 「撤销并换密码」会往旧键写入撤销标记：旧分享码立即失效，按网站模式的接收方会删除本地该网站的 Cookie
+- 密文格式与经典模式完全一致，现有解密工具都能用
+
+### 到期时间
+
+共享时可以给每个网站设一个到期时间（几天后，或具体的日期时间）。到期后：
+
+- 服务器不再返回这个网站的数据，返回 `HTTP 410` 和 `{"expired":true,"expires_at":...}`；数据原样保留在服务器上
+- 对方插件在大约一分钟内清除本浏览器里这个网站的 Cookie 和 localStorage，配置保留并标记为「已到期」
+- 上传方停止上传。把到期时间改成未来的时间就是续期：服务器立刻恢复提供数据，对方下一次同步自动恢复，不需要重新导入
+
+服务器端需要在 `/update` 里保存可选的 `expires_at`（毫秒时间戳）并在 `/get` 里判断，`api/app.js` 已经改好（Docker 镜像就是用它构建的）。旧版服务器会忽略这个字段，插件会在网站列表里提示「不支持到期保护」。所以要用上服务器这一层保护，需要换成自己构建的服务端，见下面的「通过Docker部署」。
+
+还可以给网站填一个「退出登录网址」：到期或撤销时，对方插件先在后台打开它再清理。网站支持「访问即退出」的话，会话会真正失效。注意这会让该登录在所有设备上失效，包括上传方自己的浏览器。
+
+已知限制：
+
+- 撤销只能阻止对方以后的下载，收不回已经复制走的 Cookie。要让会话真正失效，需要在网站上改密码或退出所有设备
+- 和经典模式一样，所有密码以明文保存在本机浏览器存储中
+- 拿到某个网站密码的人也能覆盖这个网站的数据
+- 请只共享自己拥有或已获授权的账号
+
 ## 浏览器插件
 
 1. 商店安装：[Edge商店](https://microsoftedge.microsoft.com/addons/detail/cookiecloud/bffenpfpjikaeocaihdonmgnjjdpjkeo) | [Chrome商店](https://chrome.google.com/webstore/detail/cookiecloud/ffjiejobkoibkjlhjnlgmcnnigeelbdl)（ 注意：商店版本会因审核有延迟
@@ -78,6 +121,8 @@ docker run -p=8088:8088 easychen/cookiecloud:latest
 ```
 默认端口 8088 ，镜像地址 [easychen/cookiecloud](https://hub.docker.com/r/easychen/cookiecloud)
 
+> 本分支（按网站模式、到期时间）的服务端镜像由 GitHub Actions 构建并发布到 `ghcr.io/heiyugg/cookiecloud`。把下面命令里的 `easychen/cookiecloud:latest` 换成 `ghcr.io/heiyugg/cookiecloud:latest` 即可，端口、数据目录和用法都一样。
+
 ###### 指定API目录·可选步骤可跳过
 
 添加环境变量 -e API_ROOT=/`二级目录需要以斜杠开头` 可以指定二级目录:
@@ -108,7 +153,7 @@ services:
 > 适用于没有 docker 但支持 node 的环境，需要自行先安装 node
 
 ```bash
-cd api && yarn install && node app.js
+cd api && npm install && node app.js
 ```
 默认端口 8088 ，同样也支持 API_ROOT 环境变量
 
@@ -127,6 +172,7 @@ cd api && yarn install && node app.js
 - 参数
   - uuid
   - encrypted: 本地加密后的字符串
+  - expires_at:可选，毫秒时间戳。到期后 /get 返回 HTTP 410，数据原样保留
 
 下载：
 
